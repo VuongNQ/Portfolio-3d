@@ -108,12 +108,12 @@ test('periods read naturally', () => {
   assert.equal(formatPeriod({ from: '2026-03', to: null }), 'Mar 2026 – now');
 });
 
-test('a station with a demo gets a lazy-load slot; unknown demos fail validation', () => {
-  const html = renderStation({ ...base, demo: 'firegroup-apps' }, 0);
-  assert.match(html, /station--with-demo/);
-  assert.match(html, /data-demo="firegroup-apps"/);
+test('a station with a demo gets a Play button, hidden until JS enables it; unknown demos fail validation', () => {
+  const html = renderStation({ ...base, demo: 'firegroup-game' }, 0);
+  assert.match(html, /data-demo="firegroup-game"/);
+  assert.match(html, /class="play__btn" hidden/);
   assert.doesNotMatch(renderStation(base, 0), /data-demo/);
   const bad = withStation({ demo: 'nope' as Station['demo'] });
   assert.match(validateTimeline(bad).join('\n'), /unknown demo/);
-  assert.equal(timeline.stations.find((s) => s.id === 'firegroup')?.demo, 'firegroup-apps');
+  assert.equal(timeline.stations.find((s) => s.id === 'firegroup')?.demo, 'firegroup-game');
 });

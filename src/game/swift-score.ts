@@ -1,5 +1,5 @@
-// Swift simulation model: a made-up storefront's lab metrics, the optimizations the app applies,
-// and a Lighthouse-style score. Pure functions, no DOM, so a 3D view can reuse it.
+// Swift zone scoring: a made-up storefront's lab metrics, the fixes the player applies, and a
+// Lighthouse-style score. Pure functions, no rendering.
 
 export interface Metrics {
   /** First Contentful Paint, ms. */
@@ -55,14 +55,22 @@ export const OPTIMIZATIONS: readonly Optimization[] = [
 
 const KEYS: (keyof Metrics)[] = ['fcp', 'si', 'lcp', 'tbt', 'cls'];
 
-export function applyOptimizations(base: Metrics, enabled: ReadonlySet<OptimizationId>): Metrics {
+/** Applies each optimization scaled by its progress, 0 (not started) to 1 (done). */
+export function applyProgress(
+  base: Metrics,
+  progress: Partial<Record<OptimizationId, number>>,
+): Metrics {
   const out = { ...base };
   for (const o of OPTIMIZATIONS) {
-    if (!enabled.has(o.id)) continue;
-    for (const k of KEYS) out[k] += o.delta[k] ?? 0;
+    const p = Math.min(1, Math.max(0, progress[o.id] ?? 0));
+    for (const k of KEYS) out[k] += (o.delta[k] ?? 0) * p;
   }
   for (const k of KEYS) out[k] = Math.max(0, Math.round(out[k] * 1000) / 1000);
   return out;
+}
+
+export function applyOptimizations(base: Metrics, enabled: ReadonlySet<OptimizationId>): Metrics {
+  return applyProgress(base, Object.fromEntries([...enabled].map((id) => [id, 1])));
 }
 
 /** Abramowitz–Stegun 7.1.26, max error 1.5e-7. */

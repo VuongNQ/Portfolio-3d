@@ -13,8 +13,8 @@ export const AI_LABELS: Record<AiLevel, string> = {
 export const VISUALS = ['org-tree', 'stream', 'gauge', 'handheld', 'stairs', 'triangle'] as const;
 export type Visual = (typeof VISUALS)[number];
 
-/** Interactive add-ons rendered under a station card and loaded lazily (src/sims). */
-export const DEMOS = ['firegroup-apps'] as const;
+/** Interactive add-ons offered from a station card and loaded on demand (src/game). */
+export const DEMOS = ['firegroup-game'] as const;
 export type Demo = (typeof DEMOS)[number];
 
 export interface Link {

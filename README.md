@@ -26,7 +26,7 @@ Mức dùng AI (`ai.level`) có 3 giá trị:
 | `assist`  | AI suggestions     | Autocomplete, hỏi đáp                                                                                           |
 | `cowrite` | Co-written with AI | Agent lên kế hoạch hoặc sinh code; bạn định hướng, review và merge. Bắt buộc có `ai.split` (Me / AI / Check it) |
 
-`demo` (tuỳ chọn) gắn một khối tương tác dưới thẻ của trạm. Hiện có `firegroup-apps`: mô phỏng 2D ba app Shopify ở Firegroup (Swift, OneMobile, OneLoyalty).
+`demo` (tuỳ chọn) thêm nút Play vào thẻ của trạm. Hiện có `firegroup-game`: game 2D về ba app Shopify ở Firegroup.
 
 `visual` chọn cảnh 3D cho trạm: `org-tree`, `stream`, `gauge`, `handheld`, `stairs`, `triangle`. Hai trạm cùng `org-tree` được nối bằng một đường cong nét đứt.
 
@@ -50,17 +50,19 @@ Mức dùng AI (`ai.level`) có 3 giá trị:
 - `prefers-reduced-motion`: camera không bay mà chuyển giữa các trạm bằng fade, cảnh đứng yên.
 - Tắt JavaScript hoặc không có WebGL 2 vẫn đọc được toàn bộ nội dung. Canvas có `aria-hidden`, có skip link và mục lục.
 
-## Mô phỏng app Firegroup
+## Game Firegroup
 
-Trạm Firegroup có ba mô phỏng 2D, tải thành chunk riêng (~9 KB JS gzip) khi trạm sắp vào màn hình, độc lập với WebGL:
+Trạm Firegroup có nút **Play** mở một game 2D top-down toàn màn hình (chỉ tải khi bấm, ~11 KB JS gzip, dùng chung chunk three). Người chơi đi trên bản đồ có 3 khu, mỗi khu là một app trong CV:
 
-| App        | Người xem thấy gì                                                                                                                                                  |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Swift      | Bật từng tối ưu (ảnh responsive bằng Liquid, giữ chỗ cho media, hoãn script, SEO meta) để xem điểm lab, LCP/INP/CLS, replay tải trang và kết quả tìm kiếm thay đổi |
-| OneMobile  | Kéo thả block vào màn hình app; mỗi panel là một module của Team A hoặc Team B, chỉ nói chuyện qua shared store                                                    |
-| OneLoyalty | Khách tích điểm, đổi voucher và áp vào giỏ trên storefront giả; tắt Shadow DOM để thấy CSS của theme làm vỡ widget                                                 |
+| Khu        | Cách chơi                                                                                             |
+| ---------- | ----------------------------------------------------------------------------------------------------- |
+| Swift      | Chạm vào lỗi trên trang store (ảnh nặng, JS chặn, layout shift) để sửa; điểm PageSpeed phải vượt 80   |
+| OneMobile  | Nhặt block từ băng chuyền Team A / Team B, ráp màn hình app đúng thứ tự; sai thứ tự là merge conflict |
+| OneLoyalty | Nhặt điểm, đổi voucher, giao cho khách có dấu sao; CSS của theme bay qua, nhặt khiên Shadow DOM       |
 
-Số liệu, tên store và sản phẩm đều là giả, giao diện không sao chép Shopify hay Firegroup. Mỗi app gồm `model.ts` (logic thuần, có unit test) và `view.ts` (DOM). Khi lên 3D chỉ cần viết view mới dùng lại model.
+Qua mỗi khu sẽ mở thẻ thành tích lấy từ CV. Điều khiển: phím mũi tên/WASD, trên màn hình cảm ứng thì kéo để di chuyển, Esc để thoát. Tiến độ lưu trong `localStorage`.
+
+Kiến trúc: mỗi khu (`src/game/scenes/`) là logic thuần chỉ mô tả "vẽ gì" (`Drawable`) và HUD; `engine/view2d.ts` vẽ bằng Three.js camera orthographic. Lên 3D chỉ cần nghiêng camera và thay mesh theo loại drawable. Test cho một bot chơi thử từng khu với nhiều seed để chắc màn nào cũng thắng được trong thời gian. Store, sản phẩm, số liệu đều giả, không dùng branding của Shopify hay Firegroup.
 
 Ghi số đo thật vào [docs/benchmark.md](docs/benchmark.md).
 

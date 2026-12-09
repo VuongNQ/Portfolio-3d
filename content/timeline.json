@@ -67,7 +67,7 @@
       ],
       "ai": { "level": "none" },
       "links": [],
-      "demo": "firegroup-apps"
+      "demo": "firegroup-game"
     },
     {
       "id": "save-game-sync",
