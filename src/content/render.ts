@@ -40,6 +40,14 @@ function renderAi(s: Station): string {
   );
 }
 
+function renderDemo(s: Station): string {
+  if (!s.demo) return '';
+  return `<div class="play" data-demo="${e(s.demo)}">
+    <p>A small 2D game set in these three apps: one zone each.</p>
+    <button type="button" class="play__btn" hidden>Play the game</button>
+  </div>`;
+}
+
 export function renderStation(s: Station, index: number): string {
   const titleId = `${s.id}-title`;
   return `<section class="station station--${s.kind}" id="${e(s.id)}" data-index="${index}" data-visual="${e(s.visual)}" aria-labelledby="${titleId}">
@@ -52,6 +60,7 @@ export function renderStation(s: Station, index: number): string {
     <ul class="tech" aria-label="Technologies">${s.tech.map((t) => `<li>${e(t)}</li>`).join('')}</ul>
     ${renderAi(s)}
     ${renderLinks(s.links)}
+    ${renderDemo(s)}
   </div>
 </section>`;
 }

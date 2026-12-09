@@ -47,7 +47,23 @@ async function startScene() {
   });
 }
 
+/** The Firegroup game (src/game) loads only when the visitor presses Play. */
+function enableGame() {
+  if (!supportsWebGL2()) return;
+  for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-demo] .play__btn')) {
+    btn.hidden = false;
+    btn.addEventListener('click', () => {
+      btn.disabled = true;
+      import('./game/index.ts')
+        .then(({ openGame }) => openGame(btn))
+        .catch((error: unknown) => console.error(error))
+        .finally(() => (btn.disabled = false));
+    });
+  }
+}
+
 markActiveStation();
+enableGame();
 if (canvas && supportsWebGL2() && connection?.saveData !== true) {
   root.classList.add('has-webgl');
   const idle = window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 200));

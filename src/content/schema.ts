@@ -13,6 +13,10 @@ export const AI_LABELS: Record<AiLevel, string> = {
 export const VISUALS = ['org-tree', 'stream', 'gauge', 'handheld', 'stairs', 'triangle'] as const;
 export type Visual = (typeof VISUALS)[number];
 
+/** Interactive add-ons offered from a station card and loaded on demand (src/game). */
+export const DEMOS = ['firegroup-game'] as const;
+export type Demo = (typeof DEMOS)[number];
+
 export interface Link {
   label: string;
   href: string;
@@ -39,6 +43,7 @@ export interface Station {
   tech: string[];
   ai: AiUse;
   links: Link[];
+  demo?: Demo;
 }
 
 export interface Timeline {
@@ -74,6 +79,8 @@ export function validateTimeline(data: Timeline): string[] {
       errors.push(`${at}: ai.level must be one of ${AI_LEVELS.join(', ')}`);
     if (s.ai.level === 'cowrite' && !s.ai.split)
       errors.push(`${at}: co-written work needs ai.split`);
+    if (s.demo !== undefined && !DEMOS.includes(s.demo))
+      errors.push(`${at}: unknown demo "${s.demo}"`);
     if (s.tech.length === 0) errors.push(`${at}: list at least one technology`);
     for (const link of s.links) {
       if (!link.href.startsWith('https://'))
