@@ -66,7 +66,8 @@
         "Web Components"
       ],
       "ai": { "level": "none" },
-      "links": []
+      "links": [],
+      "demo": "firegroup-apps"
     },
     {
       "id": "save-game-sync",

@@ -40,9 +40,17 @@ function renderAi(s: Station): string {
   );
 }
 
+function renderDemo(s: Station): string {
+  if (!s.demo) return '';
+  return `<div class="sim" id="${e(s.id)}-sims" data-demo="${e(s.demo)}">
+    <p class="sim__fallback">Interactive simulations of these apps load here and need JavaScript.</p>
+  </div>`;
+}
+
 export function renderStation(s: Station, index: number): string {
   const titleId = `${s.id}-title`;
-  return `<section class="station station--${s.kind}" id="${e(s.id)}" data-index="${index}" data-visual="${e(s.visual)}" aria-labelledby="${titleId}">
+  const modifier = s.demo ? ' station--with-demo' : '';
+  return `<section class="station station--${s.kind}${modifier}" id="${e(s.id)}" data-index="${index}" data-visual="${e(s.visual)}" aria-labelledby="${titleId}">
   <div class="station__card">
     <p class="station__period"><time datetime="${e(s.from)}">${e(formatPeriod(s))}</time></p>
     <h2 id="${titleId}">${e(s.title)}</h2>
@@ -53,6 +61,7 @@ export function renderStation(s: Station, index: number): string {
     ${renderAi(s)}
     ${renderLinks(s.links)}
   </div>
+  ${renderDemo(s)}
 </section>`;
 }
 

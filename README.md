@@ -26,6 +26,8 @@ Mức dùng AI (`ai.level`) có 3 giá trị:
 | `assist`  | AI suggestions     | Autocomplete, hỏi đáp                                                                                           |
 | `cowrite` | Co-written with AI | Agent lên kế hoạch hoặc sinh code; bạn định hướng, review và merge. Bắt buộc có `ai.split` (Me / AI / Check it) |
 
+`demo` (tuỳ chọn) gắn một khối tương tác dưới thẻ của trạm. Hiện có `firegroup-apps`: mô phỏng 2D ba app Shopify ở Firegroup (Swift, OneMobile, OneLoyalty).
+
 `visual` chọn cảnh 3D cho trạm: `org-tree`, `stream`, `gauge`, `handheld`, `stairs`, `triangle`. Hai trạm cùng `org-tree` được nối bằng một đường cong nét đứt.
 
 ## Cấu trúc
@@ -37,15 +39,28 @@ Mức dùng AI (`ai.level`) có 3 giá trị:
 | `src/main.ts`    | Bật lớp 3D khi có WebGL 2, sau sự kiện `load` và lúc trình duyệt rảnh |
 | `src/scroll.ts`  | Chuyển vị trí cuộn thành tiến độ 0–1 trên ray, không chặn cuộn gốc    |
 | `src/scene/`     | Renderer, ray camera, cảnh từng trạm, cấu hình chất lượng             |
+| `src/sims/`      | Mô phỏng 2D các app Firegroup, chunk lazy                             |
 | `tests/`         | Unit test chạy bằng `node --test`                                     |
 
 ## Hiệu năng và truy cập
 
-- Three.js là chunk riêng (~128 KB gzip), không preload, tải sau LCP. CI chặn tổng JS vượt 1,5 MB gzip.
+- Three.js là chunk riêng (~140 KB gzip), không preload, tải sau LCP. CI chặn JS entry vượt 10 KiB và tổng JS vượt 160 KiB gzip.
 - Hai cấu hình chất lượng: `full` (pixel ratio ≤ 2, khử răng cưa, 600 hạt) và `low` (pixel ratio 1, 160 hạt). Màn hình hẹp, máy ≤ 4 nhân hoặc bật tiết kiệm dữ liệu bắt đầu ở `low`. Nếu p95 thời gian khung vượt 20 ms trên 120 khung, trang tự hạ xuống `low`.
 - Dừng render khi tab bị ẩn; mất WebGL context thì chuyển về nền tĩnh. Rời trang thì giải phóng geometry, material và renderer.
 - `prefers-reduced-motion`: camera không bay mà chuyển giữa các trạm bằng fade, cảnh đứng yên.
 - Tắt JavaScript hoặc không có WebGL 2 vẫn đọc được toàn bộ nội dung. Canvas có `aria-hidden`, có skip link và mục lục.
+
+## Mô phỏng app Firegroup
+
+Trạm Firegroup có ba mô phỏng 2D, tải thành chunk riêng (~9 KB JS gzip) khi trạm sắp vào màn hình, độc lập với WebGL:
+
+| App        | Người xem thấy gì                                                                                                                                                  |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Swift      | Bật từng tối ưu (ảnh responsive bằng Liquid, giữ chỗ cho media, hoãn script, SEO meta) để xem điểm lab, LCP/INP/CLS, replay tải trang và kết quả tìm kiếm thay đổi |
+| OneMobile  | Kéo thả block vào màn hình app; mỗi panel là một module của Team A hoặc Team B, chỉ nói chuyện qua shared store                                                    |
+| OneLoyalty | Khách tích điểm, đổi voucher và áp vào giỏ trên storefront giả; tắt Shadow DOM để thấy CSS của theme làm vỡ widget                                                 |
+
+Số liệu, tên store và sản phẩm đều là giả, giao diện không sao chép Shopify hay Firegroup. Mỗi app gồm `model.ts` (logic thuần, có unit test) và `view.ts` (DOM). Khi lên 3D chỉ cần viết view mới dùng lại model.
 
 Ghi số đo thật vào [docs/benchmark.md](docs/benchmark.md).
 

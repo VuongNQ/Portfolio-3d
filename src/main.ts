@@ -47,7 +47,27 @@ async function startScene() {
   });
 }
 
+/** Loads the app simulations (src/sims) as a separate chunk when their slot nears the viewport. */
+function loadDemos() {
+  const slots = document.querySelectorAll<HTMLElement>('[data-demo]');
+  if (slots.length === 0) return;
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        observer.unobserve(entry.target);
+        import('./sims/index.ts')
+          .then(({ mountSims }) => mountSims(entry.target as HTMLElement))
+          .catch((error: unknown) => console.error(error));
+      }
+    },
+    { rootMargin: '800px 0px' },
+  );
+  slots.forEach((slot) => observer.observe(slot));
+}
+
 markActiveStation();
+loadDemos();
 if (canvas && supportsWebGL2() && connection?.saveData !== true) {
   root.classList.add('has-webgl');
   const idle = window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 200));
