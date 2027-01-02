@@ -8,6 +8,7 @@ import { initialTier } from './scene/quality.ts';
 const data = timeline as Timeline;
 const root = document.documentElement;
 const canvas = document.querySelector<HTMLCanvasElement>('#scene');
+const hero = document.querySelector<HTMLElement>('.hero');
 const sections = [...document.querySelectorAll<HTMLElement>('.station')];
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
@@ -31,10 +32,11 @@ function markActiveStation() {
 }
 
 async function startScene() {
-  if (!canvas || sections.length !== data.stations.length) return;
+  if (!canvas || !hero || sections.length !== data.stations.length) return;
   const { startScene: start } = await import('./scene/stage.ts');
   start({
     canvas,
+    hero,
     sections,
     stations: data.stations,
     reducedMotion: reducedMotion.matches,
@@ -43,6 +45,7 @@ async function startScene() {
       cores: navigator.hardwareConcurrency || 4,
       saveData: connection?.saveData === true,
     }),
+    onOpen: (station) => sections[station].scrollIntoView(),
     onFail: () => root.classList.replace('has-webgl', 'no-webgl'),
   });
 }

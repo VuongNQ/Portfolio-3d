@@ -107,9 +107,14 @@ a:focus-visible,
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 0.75rem;
   max-width: 38rem;
   padding: 4rem 0;
+}
+
+.hero__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
 }
 
 .hero__eyebrow {
@@ -166,6 +171,46 @@ a:focus-visible,
   margin-top: 1.5rem;
   color: var(--muted);
   font-size: 0.9rem;
+}
+
+/* With the 3D room behind it, the intro keeps clear of the room and gains a card backdrop.
+   --intro (0..1) is set by src/scene/stage.ts as the camera starts moving. */
+.has-webgl .hero__panel {
+  padding: 1.25rem;
+  margin: 0 -1.25rem;
+  border-radius: var(--radius);
+  background: rgb(15 23 42 / calc(0.85 * var(--intro, 0)));
+}
+
+@media (min-width: 900px) {
+  .has-webgl .hero {
+    max-width: min(30rem, 42vw);
+    padding: 0;
+  }
+
+  .has-webgl .hero h1 {
+    font-size: clamp(2.2rem, 5vw, 4rem);
+  }
+}
+
+/* Phones: the room takes the upper part of the screen and the intro sits below it. */
+@media (max-width: 899px) {
+  .has-webgl .hero {
+    justify-content: flex-start;
+    max-width: none;
+    padding-top: 46svh;
+  }
+
+  .has-webgl .hero__panel {
+    margin: 0;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+  }
+
+  .has-webgl .hero__hint {
+    order: -1;
+    margin: 0;
+  }
 }
 
 /* Stations */
