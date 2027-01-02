@@ -14,14 +14,18 @@
     <canvas id="scene" aria-hidden="true"></canvas>
     <main>
       <header class="hero">
-        <p class="hero__eyebrow"><!--slot:headline--></p>
-        <h1><!--slot:name--></h1>
-        <p class="hero__intro"><!--slot:intro--></p>
-        <p class="hero__links"><!--slot:person-links--></p>
-        <nav aria-label="Timeline">
-          <!--slot:toc-->
-        </nav>
-        <p class="hero__hint" aria-hidden="true">Scroll to travel through the timeline</p>
+        <div class="hero__panel">
+          <p class="hero__eyebrow"><!--slot:headline--></p>
+          <h1><!--slot:name--></h1>
+          <p class="hero__intro"><!--slot:intro--></p>
+          <p class="hero__links"><!--slot:person-links--></p>
+          <nav aria-label="Timeline">
+            <!--slot:toc-->
+          </nav>
+          <p class="hero__hint" aria-hidden="true">
+            Scroll to step into the screen and through the timeline
+          </p>
+        </div>
       </header>
 
       <div id="timeline" class="timeline">
@@ -32,9 +36,9 @@
         <h2>About this page</h2>
         <p>
           The 3D scene is plain Three.js, loaded after the content. It follows techniques from my
-          WebGL lab: a camera on a spline, a frame-time budget that drops to a lighter quality tier,
-          and full GPU cleanup. With reduced motion, no WebGL, or JavaScript turned off, you still
-          get every word above.
+          WebGL lab: an isometric room whose monitor shows the live timeline, a camera on a spline,
+          a frame-time budget that drops to a lighter quality tier, and full GPU cleanup. With
+          reduced motion, no WebGL, or JavaScript turned off, you still get every word above.
         </p>
         <p>
           <span class="ai-badge ai-badge--cowrite">Co-written with AI</span>

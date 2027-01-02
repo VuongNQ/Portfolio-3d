@@ -7,11 +7,13 @@ export interface TierSettings {
   maxPixelRatio: number;
   particles: number;
   antialias: boolean;
+  /** Maximum height in pixels of the timeline picture on the desk monitor. */
+  screenHeight: number;
 }
 
 export const TIERS: Record<Tier, TierSettings> = {
-  full: { maxPixelRatio: 2, particles: 600, antialias: true },
-  low: { maxPixelRatio: 1, particles: 160, antialias: false },
+  full: { maxPixelRatio: 2, particles: 600, antialias: true, screenHeight: 1080 },
+  low: { maxPixelRatio: 1, particles: 160, antialias: false, screenHeight: 540 },
 };
 
 /** Start tier from the device: narrow screens, few cores or data saver begin on "low". */

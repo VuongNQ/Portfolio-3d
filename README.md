@@ -38,7 +38,7 @@ Mức dùng AI (`ai.level`) có 3 giá trị:
 | `src/content/`   | Kiểu dữ liệu, kiểm tra, render HTML                                   |
 | `src/main.ts`    | Bật lớp 3D khi có WebGL 2, sau sự kiện `load` và lúc trình duyệt rảnh |
 | `src/scroll.ts`  | Chuyển vị trí cuộn thành tiến độ 0–1 trên ray, không chặn cuộn gốc    |
-| `src/scene/`     | Renderer, ray camera, cảnh từng trạm, cấu hình chất lượng             |
+| `src/scene/`     | Renderer, góc làm việc mở đầu, ray camera, cảnh từng trạm, chất lượng |
 | `src/sims/`      | Mô phỏng 2D các app Firegroup, chunk lazy                             |
 | `tests/`         | Unit test chạy bằng `node --test`                                     |
 
@@ -49,6 +49,10 @@ Mức dùng AI (`ai.level`) có 3 giá trị:
 - Dừng render khi tab bị ẩn; mất WebGL context thì chuyển về nền tĩnh. Rời trang thì giải phóng geometry, material và renderer.
 - `prefers-reduced-motion`: camera không bay mà chuyển giữa các trạm bằng fade, cảnh đứng yên.
 - Tắt JavaScript hoặc không có WebGL 2 vẫn đọc được toàn bộ nội dung. Canvas có `aria-hidden`, có skip link và mục lục.
+
+## Góc làm việc mở đầu
+
+`src/scene/room.ts` dựng một căn phòng isometric dạng cutaway (hai tường, không trần) bằng khối cơ bản, không tải model. Màn hình trên bàn hiện trực tiếp cảnh timeline qua render target. Khi cuộn, camera bay vào màn hình cho tới khi màn hình phủ kín viewport, rồi `stage.ts` chuyển sang vẽ timeline. Với reduced motion, cảnh chỉ chuyển mờ, không bay.
 
 ## Game Firegroup
 

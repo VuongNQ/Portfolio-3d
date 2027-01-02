@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createFrameBudget, initialTier, percentile } from '../src/scene/quality.ts';
-import { damp, nearestStation, progressFromCenters } from '../src/scroll.ts';
+import { roomView, SCREEN, screenFov } from '../src/scene/room.ts';
+import { damp, introProgress, nearestStation, progressFromCenters } from '../src/scroll.ts';
 
 test('progress puts station i at i/(n-1)', () => {
   const centers = [100, 300, 500];
@@ -44,4 +45,28 @@ test('frame budget trips once when p95 is over budget', () => {
   assert.equal(trips, 0);
   for (let i = 0; i < 30; i++) trips += budget.record(i % 2 ? 40 : 16) ? 1 : 0;
   assert.equal(trips, 1);
+});
+
+test('the opening scene starts at the top and ends before the first station is centred', () => {
+  // Desktop: the hero is exactly one viewport tall.
+  assert.equal(introProgress(1000, 0, 1000), 0);
+  assert.equal(introProgress(1000, 650, 1000), 1);
+  // Phone: a taller hero keeps the room still until the intro text has been scrolled through.
+  assert.equal(introProgress(1300, 300, 1000), 0);
+  assert.ok(introProgress(1300, 500, 1000) > 0);
+});
+
+test('the room camera ends with the monitor exactly covering the viewport', () => {
+  for (const aspect of [0.46, 1, 16 / 9, 2.4]) {
+    const { position, target, fov, shift } = roomView(1, aspect, aspect > 1);
+    const height = 2 * position.distanceTo(target) * Math.tan((fov * Math.PI) / 360);
+    assert.ok(height <= SCREEN.height + 1e-9);
+    assert.ok(height * aspect <= SCREEN.width + 1e-9);
+    assert.ok(target.distanceTo(SCREEN.center) < 1e-9);
+    assert.equal(shift.x + shift.y, 0);
+    // The visible slice of the panel spans the same angle as the full-screen camera.
+    const panelSlope = Math.tan((screenFov(45, aspect) * Math.PI) / 360);
+    const shownSlope = (panelSlope * height) / SCREEN.height;
+    assert.ok(Math.abs(shownSlope - Math.tan(Math.PI / 8)) < 1e-9);
+  }
 });

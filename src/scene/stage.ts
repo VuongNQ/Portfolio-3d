@@ -6,10 +6,12 @@ import type { Station } from '../content/schema.ts';
 import { damp, nearestStation, trackScroll } from '../scroll.ts';
 import { createFrameBudget, TIERS, type Tier } from './quality.ts';
 import { buildRail, buildThread, cameraPath, stationPositions } from './rail.ts';
+import { buildRoom, roomView, SCREEN, screenFov } from './room.ts';
 import { buildStation, type StationVisual } from './stations.ts';
 
 export interface SceneOptions {
   canvas: HTMLCanvasElement;
+  hero: HTMLElement;
   sections: HTMLElement[];
   stations: Station[];
   tier: Tier;
@@ -19,7 +21,7 @@ export interface SceneOptions {
 }
 
 export function startScene(options: SceneOptions): () => void {
-  const { canvas, sections, stations, reducedMotion, onFail } = options;
+  const { canvas, hero, sections, stations, reducedMotion, onFail } = options;
   const controller = new AbortController();
   const { signal } = controller;
   let tier = options.tier;
@@ -65,6 +67,17 @@ export function startScene(options: SceneOptions): () => void {
     ),
   );
 
+  // Opening scene. The timeline is drawn into `monitor` while the room is on screen.
+  const monitor = new THREE.WebGLRenderTarget(1, 1, {
+    type: THREE.HalfFloatType,
+    samples: TIERS[tier].antialias ? 4 : 0,
+  });
+  const room = buildRoom(monitor.texture);
+  const roomCamera = new THREE.PerspectiveCamera(20, 1, 0.1, 120);
+  const monitorCamera = new THREE.PerspectiveCamera(45, SCREEN.width / SCREEN.height, 0.1, 80);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false; // nothing that casts a shadow moves
+
   const wide = window.matchMedia('(min-width: 900px)');
   const framing = () => (wide.matches ? cameraPath(positions, 2.2) : cameraPath(positions, 0, 1.6));
   let path = framing();
@@ -82,18 +95,46 @@ export function startScene(options: SceneOptions): () => void {
     renderer.setSize(w, h, false);
     camera.aspect = w / Math.max(1, h);
     camera.updateProjectionMatrix();
+    roomCamera.aspect = camera.aspect;
+    monitorCamera.fov = screenFov(camera.fov, camera.aspect);
+    monitorCamera.updateProjectionMatrix();
+    const rows = Math.min(renderer.domElement.height, TIERS[tier].screenHeight);
+    monitor.setSize(Math.round(rows * monitorCamera.aspect), rows);
   };
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(canvas);
   resize();
 
-  const scroll = trackScroll(sections, signal);
+  const scroll = trackScroll(hero, sections, signal);
   const budget = createFrameBudget();
   const lookAt = new THREE.Vector3();
   let progress = scroll.target;
-  let shownStation = nearestStation(progress, stations.length);
+  let intro = scroll.intro;
+  // Reduced motion: what is on screen, -1 for the room or a station index.
+  const nearestStop = () =>
+    scroll.intro < 0.5 ? -1 : nearestStation(scroll.target, stations.length);
+  let shownStop = nearestStop();
+  let shownBackdrop = '';
   let last = performance.now();
   let frame = 0;
+
+  const renderRoom = (time: number) => {
+    const k = THREE.MathUtils.smoothstep(intro, 0, 1);
+    const view = roomView(k, camera.aspect, wide.matches);
+    const { clientWidth: w, clientHeight: h } = canvas;
+    roomCamera.fov = view.fov;
+    roomCamera.setViewOffset(w, h, -view.shift.x * w, view.shift.y * h, w, h);
+    roomCamera.position.copy(view.position);
+    roomCamera.lookAt(view.target);
+    room.update(time);
+
+    monitorCamera.position.copy(camera.position);
+    monitorCamera.quaternion.copy(camera.quaternion);
+    renderer.setRenderTarget(monitor);
+    renderer.render(scene, monitorCamera);
+    renderer.setRenderTarget(null);
+    renderer.render(room.scene, roomCamera);
+  };
 
   const render = (now: number) => {
     frame = requestAnimationFrame(render);
@@ -102,15 +143,18 @@ export function startScene(options: SceneOptions): () => void {
     last = now;
 
     if (reducedMotion) {
-      // No flying: jump between stations with a short fade of the canvas.
-      const next = nearestStation(scroll.target, stations.length);
-      if (next !== shownStation) {
-        shownStation = next;
+      // No flying: jump between the room and the stations with a short fade of the canvas.
+      const next = nearestStop();
+      if (next !== shownStop) {
+        shownStop = next;
         canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
       }
-      progress = shownStation / Math.max(1, stations.length - 1);
+      progress = Math.max(0, shownStop) / Math.max(1, stations.length - 1);
+      intro = shownStop < 0 ? 0 : 1;
     } else {
       progress = damp(progress, scroll.target, 4, dt);
+      intro = damp(intro, scroll.intro, 6, dt);
+      if (Math.abs(intro - scroll.intro) < 0.001) intro = scroll.intro;
     }
 
     camera.position.copy(path.position.getPoint(progress));
@@ -118,7 +162,13 @@ export function startScene(options: SceneOptions): () => void {
     const time = reducedMotion ? 0 : now / 1000;
     const at = progress * (stations.length - 1);
     visuals.forEach((v, i) => v.update(time, Math.max(0, 1 - Math.abs(at - i))));
-    renderer.render(scene, camera);
+    const backdrop = Math.min(1, intro * 5).toFixed(2);
+    if (backdrop !== shownBackdrop) {
+      shownBackdrop = backdrop;
+      hero.style.setProperty('--intro', backdrop);
+    }
+    if (intro < 1) renderRoom(time);
+    else renderer.render(scene, camera);
 
     if (tier === 'full' && budget.record(frameMs)) {
       tier = 'low';
@@ -127,6 +177,7 @@ export function startScene(options: SceneOptions): () => void {
   };
 
   const start = () => {
+    renderer.shadowMap.needsUpdate = true;
     last = performance.now();
     budget.reset();
     frame = requestAnimationFrame(render);
@@ -151,12 +202,18 @@ export function startScene(options: SceneOptions): () => void {
     stop();
     resizeObserver.disconnect();
     scroll.dispose();
-    scene.traverse((object) => {
+    hero.style.removeProperty('--intro');
+    const release = (object: THREE.Object3D) => {
       const mesh = object as THREE.Mesh;
       mesh.geometry?.dispose();
       const material = mesh.material as THREE.Material | THREE.Material[] | undefined;
       (Array.isArray(material) ? material : material ? [material] : []).forEach((m) => m.dispose());
-    });
+      if (object instanceof THREE.InstancedMesh || object instanceof THREE.DirectionalLight)
+        object.dispose();
+    };
+    scene.traverse(release);
+    room.scene.traverse(release);
+    monitor.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
   };
