@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { BALL_RADIUS, playAt, RUG_SPOT, SHELF_SPOT } from '../src/scene/puppy.ts';
 import { createFrameBudget, initialTier, percentile } from '../src/scene/quality.ts';
 import { roomView, SCREEN, screenFov } from '../src/scene/room.ts';
 import { damp, introProgress, nearestStation, progressFromCenters } from '../src/scroll.ts';
@@ -69,4 +70,31 @@ test('the room camera ends with the monitor exactly covering the viewport', () =
     const shownSlope = (panelSlope * height) / SCREEN.height;
     assert.ok(Math.abs(shownSlope - Math.tan(Math.PI / 8)) < 1e-9);
   }
+});
+
+test('the puppy and its ball move smoothly between the bookshelf and the rug', () => {
+  const step = 1 / 120;
+  let before = playAt(0);
+  for (let t = step; t < 20; t += step) {
+    const now = playAt(t);
+    const { ball, puppy } = now;
+    // No teleporting, including where one throw ends and the next begins.
+    const ballMove = Math.hypot(
+      ball.x - before.ball.x,
+      ball.y - before.ball.y,
+      ball.z - before.ball.z,
+    );
+    assert.ok(ballMove < 0.06, `ball jumped ${ballMove} at ${t}`);
+    assert.ok(Math.hypot(puppy.x - before.puppy.x, puppy.z - before.puppy.z) < 0.03);
+    assert.ok(Math.abs(puppy.hop - before.puppy.hop) < 0.03);
+    assert.ok(Math.cos(puppy.heading - before.puppy.heading) > 0.99);
+    assert.ok(ball.y >= BALL_RADIUS && puppy.hop >= 0);
+    // The ball never passes through the puppy: it only ever touches the nose.
+    const gap = Math.hypot(ball.x - puppy.x, ball.z - puppy.z);
+    assert.ok(gap > 0.54 || ball.y > puppy.hop + 0.9, `ball inside the puppy at ${t}`);
+    before = now;
+  }
+  const near = (t: number, spot: { x: number; z: number }) =>
+    Math.hypot(playAt(t).puppy.x - spot.x, playAt(t).puppy.z - spot.z) < 0.65;
+  assert.ok(near(0, SHELF_SPOT) && near(4.5, RUG_SPOT) && near(9.1, SHELF_SPOT));
 });

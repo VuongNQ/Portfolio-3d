@@ -52,7 +52,7 @@ Mức dùng AI (`ai.level`) có 3 giá trị:
 
 ## Góc làm việc mở đầu
 
-`src/scene/room.ts` dựng một căn phòng isometric dạng cutaway (hai tường, không trần) bằng khối cơ bản, không tải model. Màn hình trên bàn hiện trực tiếp cảnh timeline qua render target. Khi cuộn, camera bay vào màn hình cho tới khi màn hình phủ kín viewport, rồi `stage.ts` chuyển sang vẽ timeline. Với reduced motion, cảnh chỉ chuyển mờ, không bay.
+`src/scene/room.ts` dựng một căn phòng isometric dạng cutaway (hai tường, không trần) bằng khối cơ bản, không tải model. Màn hình trên bàn hiện trực tiếp cảnh timeline qua render target. Khi cuộn, camera bay vào màn hình cho tới khi màn hình phủ kín viewport, rồi `stage.ts` chuyển sang vẽ timeline. Nét vẽ trên bảng viết (`whiteboard.ts`) được vẽ bằng canvas 2D. Chú chó con (`puppy.ts`) đuổi bóng giữa kệ sách và tấm thảm; chuyển động là hàm thuần theo thời gian nên lặp đều và test được. Với reduced motion, cảnh chỉ chuyển mờ, không bay.
 
 ## Game Firegroup
 

@@ -2,6 +2,8 @@
 // The desk monitor shows the live timeline scene. Scrolling flies the camera into that screen until
 // it fills the viewport, at which point stage.ts switches to rendering the timeline directly.
 import * as THREE from 'three';
+import { buildPuppy } from './puppy.ts';
+import { WHITEBOARD_ASPECT, whiteboardTexture } from './whiteboard.ts';
 
 /** Desk monitor panel: centre and size in room units. It faces +Z. */
 export const SCREEN = {
@@ -78,6 +80,9 @@ type Box = [
   turnY?: number,
 ];
 
+/** Whiteboard drawing area on the left wall, between the corner and the bookshelf. */
+const BOARD = { y: 2.12, z: -1.2, width: 2.2, height: 2.2 / WHITEBOARD_ASPECT };
+
 const WALL = '#33436b';
 const TRIM = '#e2e8f0';
 const WOOD = '#b98152';
@@ -116,13 +121,26 @@ function boxes(): Box[] {
     [0.15, 1.065, -1.64, 1.2, 0.012, 0.34, '#475569'],
     [0, 1.09, -1.64, 0.68, 0.04, 0.22, TRIM],
     [0.55, 1.09, -1.64, 0.09, 0.05, 0.14, TRIM],
-    // Window on the left wall (glass is a separate glowing mesh).
-    [-2.48, 1.85, -1.1, 0.06, 1.36, 0.08, TRIM],
-    [-2.48, 1.85, -1.1, 0.06, 0.06, 1.4, TRIM],
-    [-2.48, 2.53, -1.1, 0.08, 0.08, 1.5, TRIM],
-    [-2.48, 1.17, -1.1, 0.16, 0.08, 1.6, TRIM],
-    [-2.48, 1.85, -1.82, 0.08, 1.36, 0.08, TRIM],
-    [-2.48, 1.85, -0.38, 0.08, 1.36, 0.08, TRIM],
+    // Window on the back wall (glass is a separate glowing mesh).
+    [1.8, 1.95, -2.48, 0.05, 1.2, 0.06, TRIM],
+    [1.8, 1.95, -2.48, 1, 0.05, 0.06, TRIM],
+    [1.8, 2.55, -2.48, 1.1, 0.08, 0.08, TRIM],
+    [1.8, 1.35, -2.46, 1.16, 0.08, 0.16, TRIM],
+    [1.28, 1.95, -2.48, 0.08, 1.2, 0.08, TRIM],
+    [2.32, 1.95, -2.48, 0.08, 1.2, 0.08, TRIM],
+    // Whiteboard on the left wall: frame, pen tray, markers and eraser.
+    [-2.475, BOARD.y, BOARD.z, 0.05, BOARD.height + 0.1, BOARD.width + 0.1, '#cbd5e1'],
+    [-2.4, BOARD.y - BOARD.height / 2 - 0.06, BOARD.z, 0.16, 0.03, BOARD.width * 0.7, '#94a3b8'],
+    ...['#dc2626', '#1e3a8a', '#15803d'].map((color, i): Box => [
+      -2.38,
+      BOARD.y - BOARD.height / 2 - 0.03,
+      BOARD.z - 0.4 + i * 0.24,
+      0.04,
+      0.035,
+      0.17,
+      color,
+    ]),
+    [-2.38, BOARD.y - BOARD.height / 2 - 0.015, BOARD.z + 0.55, 0.08, 0.06, 0.22, METAL],
     // Bookshelf on the left wall.
     [-2.25, 1.1, 0.42, 0.45, 2.2, 0.06, DARK_WOOD],
     [-2.25, 1.1, 1.98, 0.45, 2.2, 0.06, DARK_WOOD],
@@ -141,9 +159,6 @@ function boxes(): Box[] {
     [0.75, 0.3, -0.55, 0.08, 0.44, 0.08, METAL],
     [0.75, 0.07, -0.55, 0.62, 0.05, 0.08, METAL, 0.5],
     [0.75, 0.07, -0.55, 0.62, 0.05, 0.08, METAL, 0.5 + Math.PI / 2],
-    // Poster frame on the back wall.
-    [1.85, 1.95, -2.47, 0.8, 1, 0.05, TRIM],
-    [1.85, 1.95, -2.44, 0.7, 0.9, 0.02, '#0f172a'],
   ];
   // Floor planks.
   for (let i = 0; i < 10; i++) {
@@ -226,23 +241,23 @@ export function buildRoom(screen: THREE.Texture): Room {
   panel.position.copy(SCREEN.center);
   scene.add(panel);
 
+  const board = new THREE.Mesh(
+    new THREE.PlaneGeometry(BOARD.width, BOARD.height),
+    new THREE.MeshStandardMaterial({ map: whiteboardTexture(), roughness: 0.4 }),
+  );
+  board.position.set(-2.445, BOARD.y, BOARD.z);
+  board.rotation.y = Math.PI / 2;
+  board.receiveShadow = true;
+  scene.add(board);
+
   // Night sky behind the window, with a moon.
-  glow(1.4, 1.3, '#1d3a73', [-2.495, 1.85, -1.1]).rotation.y = Math.PI / 2;
+  glow(1, 1.2, '#1d3a73', [1.8, 1.95, -2.495]);
   const moon = new THREE.Mesh(
-    new THREE.CircleGeometry(0.14, 24),
+    new THREE.CircleGeometry(0.13, 24),
     new THREE.MeshBasicMaterial({ color: '#fef3c7' }),
   );
-  moon.position.set(-2.49, 2.18, -0.72);
-  moon.rotation.y = Math.PI / 2;
+  moon.position.set(2.06, 2.26, -2.49);
   scene.add(moon);
-
-  // Poster: the red triangle every WebGL course starts with.
-  const poster = new THREE.Mesh(
-    new THREE.CircleGeometry(0.27, 3, Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: '#f87171' }),
-  );
-  poster.position.set(1.85, 1.9, -2.425);
-  scene.add(poster);
 
   const handheld = glow(0.3, 0.19, '#7dd3fc', [1.75, 0.557, 1]);
   handheld.rotation.set(-Math.PI / 2, 0, 0.5);
@@ -263,6 +278,9 @@ export function buildRoom(screen: THREE.Texture): Room {
     const blade = add(leaf, i % 2 ? '#3f9d63' : '#57b87b', [2.05, 0.38, -2]);
     blade.rotation.set(0.25 + (i % 3) * 0.24, (i / 9) * Math.PI * 2, 0, 'YXZ');
   }
+
+  const puppy = buildPuppy();
+  scene.add(puppy.object);
 
   // The icosahedron from the lab station, on top of the shelf.
   const gem = add(new THREE.IcosahedronGeometry(0.22, 0), '#7dd3fc', [-2.22, 2.5, 1.2], {
@@ -291,6 +309,7 @@ export function buildRoom(screen: THREE.Texture): Room {
   return {
     scene,
     update(time) {
+      puppy.update(time);
       gem.rotation.set(time * 0.3, time * 0.5, 0);
       handheld.material.color.setScalar(0.85 + 0.15 * Math.sin(time * 2)).multiply(CONSOLE_TINT);
     },

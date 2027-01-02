@@ -76,7 +76,7 @@ export function startScene(options: SceneOptions): () => void {
   const roomCamera = new THREE.PerspectiveCamera(20, 1, 0.1, 120);
   const monitorCamera = new THREE.PerspectiveCamera(45, SCREEN.width / SCREEN.height, 0.1, 80);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.autoUpdate = false; // nothing that casts a shadow moves
+  renderer.shadowMap.autoUpdate = false; // the puppy, the only mover, has its own contact shadow
 
   const wide = window.matchMedia('(min-width: 900px)');
   const framing = () => (wide.matches ? cameraPath(positions, 2.2) : cameraPath(positions, 0, 1.6));
@@ -207,7 +207,10 @@ export function startScene(options: SceneOptions): () => void {
       const mesh = object as THREE.Mesh;
       mesh.geometry?.dispose();
       const material = mesh.material as THREE.Material | THREE.Material[] | undefined;
-      (Array.isArray(material) ? material : material ? [material] : []).forEach((m) => m.dispose());
+      (Array.isArray(material) ? material : material ? [material] : []).forEach((m) => {
+        (m as THREE.MeshBasicMaterial).map?.dispose();
+        m.dispose();
+      });
       if (object instanceof THREE.InstancedMesh || object instanceof THREE.DirectionalLight)
         object.dispose();
     };
