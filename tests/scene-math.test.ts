@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { tileAt, tileLayout } from '../src/scene/desktop.ts';
 import { BALL_RADIUS, playAt, RUG_SPOT, SHELF_SPOT } from '../src/scene/puppy.ts';
 import { createFrameBudget, initialTier, percentile } from '../src/scene/quality.ts';
 import { roomView, SCREEN, screenFov } from '../src/scene/room.ts';
@@ -65,6 +66,9 @@ test('the room camera ends with the monitor exactly covering the viewport', () =
     assert.ok(height * aspect <= SCREEN.width + 1e-9);
     assert.ok(target.distanceTo(SCREEN.center) < 1e-9);
     assert.equal(shift.x + shift.y, 0);
+    // Starting from the monitor close-up ends in the same place.
+    const focused = roomView(1, aspect, aspect > 1, 1);
+    assert.ok(focused.position.distanceTo(position) < 1e-9);
     // The visible slice of the panel spans the same angle as the full-screen camera.
     const panelSlope = Math.tan((screenFov(45, aspect) * Math.PI) / 360);
     const shownSlope = (panelSlope * height) / SCREEN.height;
@@ -97,4 +101,15 @@ test('the puppy and its ball move smoothly between the bookshelf and the rug', (
   const near = (t: number, spot: { x: number; z: number }) =>
     Math.hypot(playAt(t).puppy.x - spot.x, playAt(t).puppy.z - spot.z) < 0.65;
   assert.ok(near(0, SHELF_SPOT) && near(4.5, RUG_SPOT) && near(9.1, SHELF_SPOT));
+});
+
+test('every project tile on the monitor can be hit, and the gaps cannot', () => {
+  for (const count of [1, 4, 7, 8]) {
+    tileLayout(count).forEach((tile, i) => {
+      assert.ok(tile.x >= 0 && tile.y >= 0);
+      assert.equal(tileAt((tile.x + 140) / 1280, 1 - (tile.y + 140) / 720, count), i);
+    });
+  }
+  assert.equal(tileAt(0.5, 0.99, 7), -1);
+  assert.equal(tileAt(0.001, 0.2, 7), -1);
 });

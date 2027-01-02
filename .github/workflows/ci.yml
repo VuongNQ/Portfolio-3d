@@ -66,7 +66,7 @@ jobs:
       - name: Bundle budget
         if: steps.changes.outputs.code == 'true'
         env:
-          # gzip -9 bytes. Current: ~4.6 kB entry, ~160 kB total (three ~140 kB, game ~11 kB and scene ~9 kB, all lazy).
+          # gzip -9 bytes. Current: ~4.6 kB entry, ~162 kB total (three ~140 kB, game ~11 kB and scene ~11 kB, all lazy).
           ENTRY_MAX: 10240
           TOTAL_MAX: 163840
         run: |

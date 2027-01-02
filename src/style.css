@@ -206,6 +206,11 @@ a:focus-visible,
     background: var(--card);
     border: 1px solid var(--card-border);
   }
+
+  .has-webgl .hero__hint {
+    order: -1;
+    margin: 0;
+  }
 }
 
 /* Stations */

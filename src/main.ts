@@ -45,6 +45,7 @@ async function startScene() {
       cores: navigator.hardwareConcurrency || 4,
       saveData: connection?.saveData === true,
     }),
+    onOpen: (station) => sections[station].scrollIntoView(),
     onFail: () => root.classList.replace('has-webgl', 'no-webgl'),
   });
 }

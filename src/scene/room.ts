@@ -1,7 +1,10 @@
 // The opening scene: a cutaway workspace seen from an isometric angle (two walls, no ceiling).
-// The desk monitor shows the live timeline scene. Scrolling flies the camera into that screen until
+// The desk monitor shows a desktop with one tile per project, which fades into the live timeline
+// scene as the camera gets close. Scrolling flies the camera into that screen until
 // it fills the viewport, at which point stage.ts switches to rendering the timeline directly.
 import * as THREE from 'three';
+import type { Station } from '../content/schema.ts';
+import { buildDesktop, tileAt } from './desktop.ts';
 import { buildPuppy } from './puppy.ts';
 import { WHITEBOARD_ASPECT, whiteboardTexture } from './whiteboard.ts';
 
@@ -32,22 +35,27 @@ export interface RoomView {
 /**
  * Camera for the room. k = 0 is the isometric overview, k = 1 faces the monitor so that its panel
  * exactly covers the viewport. `wide` leaves room for the intro text on the left; otherwise the
- * room sits in the upper part of the screen with the text below.
+ * room sits in the upper part of the screen with the text below. `focus` (0..1) moves the starting
+ * point from the overview to a readable close-up of the monitor, in the same part of the viewport.
  */
-export function roomView(k: number, aspect: number, wide: boolean): RoomView {
+export function roomView(k: number, aspect: number, wide: boolean, focus = 0): RoomView {
   const { lerp, degToRad } = THREE.MathUtils;
-  const startHeight = wide
+  const overview = wide
     ? Math.max(ROOM_HEIGHT / 0.9, ROOM_WIDTH / (0.58 * aspect))
     : Math.max(ROOM_HEIGHT / 0.46, ROOM_WIDTH / aspect);
+  const closeUp = wide
+    ? Math.max(SCREEN.height / 0.75, SCREEN.width / (0.5 * aspect))
+    : Math.max(SCREEN.height / 0.42, SCREEN.width / (0.94 * aspect));
+  const startHeight = overview * (closeUp / overview) ** focus;
   const endHeight = Math.min(SCREEN.height, SCREEN.width / aspect);
   // Interpolate the visible height geometrically so the zoom feels even from start to end.
   const visible = startHeight * (endHeight / startHeight) ** k;
   const fov = lerp(FOV_START, FOV_END, k);
   const distance = visible / (2 * Math.tan(degToRad(fov) / 2));
-  const azimuth = AZIMUTH * (1 - k);
-  const elevation = ELEVATION * (1 - k);
+  const azimuth = AZIMUTH * (1 - k) * (1 - focus);
+  const elevation = ELEVATION * (1 - k) * (1 - focus);
   // The target closes in faster than the zoom, so the monitor is centred before it gets large.
-  const target = ROOM_CENTER.clone().lerp(SCREEN.center, 1 - (1 - k) ** 3);
+  const target = ROOM_CENTER.clone().lerp(SCREEN.center, 1 - (1 - k) ** 3 * (1 - focus) ** 2);
   const position = new THREE.Vector3(
     Math.sin(azimuth) * Math.cos(elevation),
     Math.sin(elevation),
@@ -201,11 +209,15 @@ function boxMesh(list: Box[]): THREE.InstancedMesh {
 
 export interface Room {
   scene: THREE.Scene;
-  update(time: number): void;
+  /** `live` (0..1) fades the monitor from the project desktop to the live timeline. */
+  update(time: number, live: number): void;
+  /** What a ray hits on the monitor: a station index, -1 for the rest of the screen, null for a miss. */
+  pick(ray: THREE.Raycaster): number | null;
+  highlight(index: number): void;
 }
 
-/** Builds the room. `screen` is the texture shown on the desk monitor. */
-export function buildRoom(screen: THREE.Texture): Room {
+/** Builds the room. `screen` is the live timeline picture for the desk monitor. */
+export function buildRoom(screen: THREE.Texture, stations: readonly Station[]): Room {
   const scene = new THREE.Scene();
   const add = (
     geometry: THREE.BufferGeometry,
@@ -240,6 +252,14 @@ export function buildRoom(screen: THREE.Texture): Room {
   );
   panel.position.copy(SCREEN.center);
   scene.add(panel);
+  const desktop = buildDesktop(stations);
+  const cover = new THREE.Mesh(
+    panel.geometry,
+    new THREE.MeshBasicMaterial({ map: desktop.texture, transparent: true }),
+  );
+  cover.position.copy(SCREEN.center);
+  cover.position.z += 0.004;
+  scene.add(cover);
 
   const board = new THREE.Mesh(
     new THREE.PlaneGeometry(BOARD.width, BOARD.height),
@@ -308,7 +328,14 @@ export function buildRoom(screen: THREE.Texture): Room {
 
   return {
     scene,
-    update(time) {
+    pick(ray) {
+      const uv = ray.intersectObject(panel)[0]?.uv;
+      return uv ? tileAt(uv.x, uv.y, stations.length) : null;
+    },
+    highlight: desktop.highlight,
+    update(time, live) {
+      cover.material.opacity = 1 - live;
+      cover.visible = live < 1;
       puppy.update(time);
       gem.rotation.set(time * 0.3, time * 0.5, 0);
       handheld.material.color.setScalar(0.85 + 0.15 * Math.sin(time * 2)).multiply(CONSOLE_TINT);

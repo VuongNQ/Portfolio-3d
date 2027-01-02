@@ -16,12 +16,14 @@ export interface SceneOptions {
   stations: Station[];
   tier: Tier;
   reducedMotion: boolean;
+  /** Called when a project tile on the monitor is chosen. */
+  onOpen: (station: number) => void;
   /** Called when the scene can no longer render (context lost); the page should show its static fallback. */
   onFail: () => void;
 }
 
 export function startScene(options: SceneOptions): () => void {
-  const { canvas, hero, sections, stations, reducedMotion, onFail } = options;
+  const { canvas, hero, sections, stations, reducedMotion, onOpen, onFail } = options;
   const controller = new AbortController();
   const { signal } = controller;
   let tier = options.tier;
@@ -72,7 +74,7 @@ export function startScene(options: SceneOptions): () => void {
     type: THREE.HalfFloatType,
     samples: TIERS[tier].antialias ? 4 : 0,
   });
-  const room = buildRoom(monitor.texture);
+  const room = buildRoom(monitor.texture, stations);
   const roomCamera = new THREE.PerspectiveCamera(20, 1, 0.1, 120);
   const monitorCamera = new THREE.PerspectiveCamera(45, SCREEN.width / SCREEN.height, 0.1, 80);
   renderer.shadowMap.enabled = true;
@@ -110,6 +112,8 @@ export function startScene(options: SceneOptions): () => void {
   const lookAt = new THREE.Vector3();
   let progress = scroll.target;
   let intro = scroll.intro;
+  let focusTarget = 0; // 1 = close-up of the monitor, where its tiles can be chosen
+  let focus = 0;
   // Reduced motion: what is on screen, -1 for the room or a station index.
   const nearestStop = () =>
     scroll.intro < 0.5 ? -1 : nearestStation(scroll.target, stations.length);
@@ -118,15 +122,82 @@ export function startScene(options: SceneOptions): () => void {
   let last = performance.now();
   let frame = 0;
 
+  // The canvas sits behind the page, so pointer events are read from the document and ignored when
+  // they belong to page content. Taps are told apart from scrolling by distance.
+  const pointer = new THREE.Vector2();
+  const ray = new THREE.Raycaster();
+  const pick = (event: PointerEvent): number | null => {
+    const target = event.target as Element;
+    if (intro > 0.35 || document.documentElement.classList.contains('game-open')) return null;
+    if (target.closest('a, button, .hero__panel, .station__card')) return null;
+    pointer.set(
+      (event.clientX / canvas.clientWidth) * 2 - 1,
+      1 - (event.clientY / canvas.clientHeight) * 2,
+    );
+    ray.setFromCamera(pointer, roomCamera);
+    return room.pick(ray);
+  };
+  const hover = (hit: number | null) => {
+    document.documentElement.style.cursor =
+      hit !== null && (focusTarget === 0 || hit >= 0) ? 'pointer' : '';
+    room.highlight(focusTarget === 1 && hit !== null ? hit : -1);
+  };
+  const setFocus = (value: number) => {
+    if (value === focusTarget) return;
+    focusTarget = value;
+    hover(null);
+    if (reducedMotion) {
+      focus = value;
+      canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
+    }
+  };
+  let pressed = { x: 0, y: 0 };
+  document.addEventListener(
+    'pointerdown',
+    (event) => {
+      pressed = { x: event.clientX, y: event.clientY };
+    },
+    { signal },
+  );
+  document.addEventListener(
+    'pointermove',
+    (event) => {
+      if (event.pointerType === 'mouse') hover(pick(event));
+    },
+    { signal },
+  );
+  document.addEventListener(
+    'pointerup',
+    (event) => {
+      if (event.button !== 0) return;
+      if (Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > 10) return;
+      const hit = pick(event);
+      if (hit === null) setFocus(0);
+      else if (focusTarget === 0) setFocus(1);
+      else if (hit >= 0) {
+        room.highlight(hit);
+        onOpen(hit);
+      }
+    },
+    { signal },
+  );
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key === 'Escape') setFocus(0);
+    },
+    { signal },
+  );
+
   const renderRoom = (time: number) => {
     const k = THREE.MathUtils.smoothstep(intro, 0, 1);
-    const view = roomView(k, camera.aspect, wide.matches);
+    const view = roomView(k, camera.aspect, wide.matches, THREE.MathUtils.smoothstep(focus, 0, 1));
     const { clientWidth: w, clientHeight: h } = canvas;
     roomCamera.fov = view.fov;
     roomCamera.setViewOffset(w, h, -view.shift.x * w, view.shift.y * h, w, h);
     roomCamera.position.copy(view.position);
     roomCamera.lookAt(view.target);
-    room.update(time);
+    room.update(time, THREE.MathUtils.smoothstep(k, 0.35, 0.8));
 
     monitorCamera.position.copy(camera.position);
     monitorCamera.quaternion.copy(camera.quaternion);
@@ -155,6 +226,7 @@ export function startScene(options: SceneOptions): () => void {
       progress = damp(progress, scroll.target, 4, dt);
       intro = damp(intro, scroll.intro, 6, dt);
       if (Math.abs(intro - scroll.intro) < 0.001) intro = scroll.intro;
+      focus = damp(focus, focusTarget, 5, dt);
     }
 
     camera.position.copy(path.position.getPoint(progress));
@@ -162,13 +234,17 @@ export function startScene(options: SceneOptions): () => void {
     const time = reducedMotion ? 0 : now / 1000;
     const at = progress * (stations.length - 1);
     visuals.forEach((v, i) => v.update(time, Math.max(0, 1 - Math.abs(at - i))));
-    const backdrop = Math.min(1, intro * 5).toFixed(2);
+    const backdrop = Math.min(1, Math.max(intro * 5, focus)).toFixed(2);
     if (backdrop !== shownBackdrop) {
       shownBackdrop = backdrop;
       hero.style.setProperty('--intro', backdrop);
     }
     if (intro < 1) renderRoom(time);
-    else renderer.render(scene, camera);
+    else {
+      // Inside the timeline: the next visit to the room starts from the overview again.
+      focus = focusTarget = 0;
+      renderer.render(scene, camera);
+    }
 
     if (tier === 'full' && budget.record(frameMs)) {
       tier = 'low';
@@ -199,6 +275,7 @@ export function startScene(options: SceneOptions): () => void {
 
   return () => {
     controller.abort();
+    document.documentElement.style.cursor = '';
     stop();
     resizeObserver.disconnect();
     scroll.dispose();
